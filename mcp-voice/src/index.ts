@@ -53,6 +53,18 @@ const tools: Tool[] = [
     },
   },
   {
+    name: "listen",
+    description: "Listen for speech using silence detection (records until you stop talking). Returns the path to the recorded audio file. Use transcribe on the result.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        timeout: { type: "number", description: "Max recording time in seconds. Default: 30" },
+        silenceDuration: { type: "number", description: "Seconds of silence before stopping. Default: 1.0" },
+      },
+      required: [],
+    },
+  },
+  {
     name: "list_voices",
     description: "List available TTS voices on the system.",
     inputSchema: { type: "object", properties: {}, required: [] },
@@ -226,6 +238,35 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
         return respond(`Recorded ${duration}s audio (${(size / 1024).toFixed(0)} KB).\n\nNow use the transcribe tool with audioFile="${outFile}"${language ? ` and language="${language}"` : ""} to get the text.`);
       } catch (e: any) {
         return respond(`Recording failed: ${e.message}. Install sox: brew install sox / sudo apt install sox`);
+      }
+    }
+
+    case "listen": {
+      const timeout = (args.timeout as number) ?? 30;
+      const silenceDuration = (args.silenceDuration as number) ?? 1.0;
+      const outFile = `/tmp/voice-listen-${Date.now()}.wav`;
+
+      try {
+        if (IS_MAC) {
+          run(`rec -r 16000 -c 1 "${outFile}" silence 1 0.1 3% 1 ${silenceDuration} 3% 2>/dev/null || sox -d -r 16000 -c 1 "${outFile}" silence 1 0.1 3% 1 ${silenceDuration} 3% 2>/dev/null`);
+        } else if (IS_LINUX) {
+          run(`rec -r 16000 -c 1 "${outFile}" silence 1 0.1 3% 1 ${silenceDuration} 3% trim 0 ${timeout} 2>/dev/null || sox -d -r 16000 -c 1 "${outFile}" silence 1 0.1 3% 1 ${silenceDuration} 3% trim 0 ${timeout} 2>/dev/null`);
+        } else if (IS_WIN) {
+          run(`ffmpeg -f dshow -i audio="Microphone" -t ${timeout} -ar 16000 -ac 1 "${outFile}" 2>nul`);
+        } else {
+          return respond("Listening not supported on this OS.");
+        }
+
+        if (!existsSync(outFile)) {
+          return respond("No speech detected, or recording failed. Install sox: sudo apt install sox (Linux) or brew install sox (macOS)");
+        }
+
+        const size = readFileSync(outFile).length;
+        const seconds = size / 32000; // rough: 16-bit 16kHz mono = 32000 bytes/sec
+
+        return respond(`## Speech Captured\n\n**Duration:** ~${seconds.toFixed(1)}s\n**File:** \`${outFile}\`\n**Size:** ${(size / 1024).toFixed(0)} KB\n\nUse the **transcribe** tool with \`audioFile="${outFile}"\` to convert speech to text.`);
+      } catch (e: any) {
+        return respond(`Listening failed: ${e.message}. Install sox: brew install sox / sudo apt install sox`);
       }
     }
 

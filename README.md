@@ -156,6 +156,37 @@ bash jarvis-launcher.sh --agent
 
 On Linux, a desktop entry is auto-installed so you can launch JARVIS from your app menu.
 
+### 🎤 Voice Daemon — Always-On Voice Assistant
+
+The voice daemon turns JARVIS into a true hands-free assistant. It runs in a loop:
+**Listen → Transcribe → Think → Speak** — infinitely.
+
+```bash
+# One-shot
+bash jarvis-voice-daemon.sh
+
+# As a background service (Linux)
+cp jarvis-voice.service ~/.config/systemd/user/
+systemctl --user enable --now jarvis-voice
+```
+
+**Requirements:**
+- `sox` (recording) — `sudo apt install sox` / `brew install sox`
+- `espeak` (speech output) — `sudo apt install espeak`
+- `whisper` (transcription) — `pip install openai-whisper`
+- `opencode` (LLM brain)
+
+The daemon uses `opencode run --agent jarvis` to process queries, so all 12 MCP servers are available by voice.
+
+**Say things like:**
+- *"What's my system status?"* → runs `system_info`
+- *"Remind me to check email in 30 minutes"* → creates a reminder
+- *"Open Chrome and VS Code"* → launches both apps
+- *"Research AI news and summarize it"* → web search + content write
+- *"Take a screenshot"* → captures the screen
+
+**Stop the daemon:** `Ctrl+C` or `systemctl --user stop jarvis-voice`
+
 ## Manual Installation
 
 If you prefer to set up manually instead of using `jarvis.sh`:

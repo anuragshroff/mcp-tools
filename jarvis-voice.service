@@ -1,0 +1,14 @@
+[Unit]
+Description=J.A.R.V.I.S. Voice Daemon — Continuous voice assistant
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/mcp-tools/jarvis-voice-daemon.sh
+Restart=on-failure
+RestartSec=5
+Environment=AGENT=jarvis
+Environment=OPENCODE_CMD=opencode
+
+[Install]
+WantedBy=default.target
