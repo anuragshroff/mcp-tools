@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=J.A.R.V.I.S.
+Comment=Personal AI Assistant — Just A Rather Very Intelligent System
+Exec=/home/anurag/mcp-tools/jarvis-launcher.sh
+Terminal=true
+Type=Application
+Icon=utilities-terminal
+Categories=Utility;Development;
+StartupNotify=true

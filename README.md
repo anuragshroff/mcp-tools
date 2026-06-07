@@ -129,6 +129,33 @@ Once configured, just ask your LLM host:
 "Check for TODO items in the codebase"
 ```
 
+## JARVIS Agent
+
+This repo ships with a **JARVIS agent** for opencode — a primary agent with a system prompt that teaches the LLM to act like a proactive personal assistant.
+
+```
+.opencode/agents/jarvis.md    ← JARVIS personality & behavior rules
+jarvis.sh                     ← One-command setup (build all + config)
+jarvis-launcher.sh            ← Desktop launcher script
+jarvis.desktop                ← Linux desktop entry (auto-installed)
+jarvis-config.jsonc           ← MCP server config template
+```
+
+- **opencode**: Tab to switch to the JARVIS agent, or launch with `opencode --agent jarvis`
+- **Other hosts**: The tools work independently. Just configure the MCP servers and use your preferred prompt.
+
+### Desktop Launcher
+
+```bash
+# After setup, just run:
+bash jarvis-launcher.sh
+
+# Or launch directly into JARVIS agent mode:
+bash jarvis-launcher.sh --agent
+```
+
+On Linux, a desktop entry is auto-installed so you can launch JARVIS from your app menu.
+
 ## Manual Installation
 
 If you prefer to set up manually instead of using `jarvis.sh`:
