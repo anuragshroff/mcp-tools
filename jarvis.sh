@@ -63,40 +63,45 @@ fi
 
 echo -e "\n${YELLOW}[2/5] Speech-to-text (Whisper)${NC}"
 
-if command -v whisper &>/dev/null || command -v whisper-cli &>/dev/null; then
-  echo -e "  ${GREEN}✓${NC} whisper CLI already installed"
-elif python3 -c "import whisper; print('ok')" 2>/dev/null; then
-  echo -e "  ${GREEN}✓${NC} whisper Python package available"
+VENV_DIR="${HOME}/.jarvis-venv"
+WHISPER_BIN="${HOME}/.local/bin/whisper"
+
+install_whisper_wrapper() {
   mkdir -p ~/.local/bin
-  cat > ~/.local/bin/whisper << 'PYEOF'
+  cat > "${WHISPER_BIN}" << 'PYEOF'
 #!/usr/bin/env python3
-import sys, whisper
+import sys, whisper, os
+os.environ['PATH'] = os.environ.get('PATH', '') + ':' + os.path.expanduser('~/.jarvis-venv/bin')
 model = whisper.load_model("base")
 result = model.transcribe(sys.argv[1])
 print(result["text"].strip())
 PYEOF
-  chmod +x ~/.local/bin/whisper
-  echo -e "  ${GREEN}✓${NC} CLI wrapper created at ~/.local/bin/whisper"
+  chmod +x "${WHISPER_BIN}"
+  echo -e "  ${GREEN}✓${NC} Whisper wrapper created at ~/.local/bin/whisper"
+}
+
+if command -v whisper-cli &>/dev/null; then
+  echo -e "  ${GREEN}✓${NC} whisper-cli already installed"
+elif [ -f "${WHISPER_BIN}" ] && "${WHISPER_BIN}" --help 2>&1 | grep -q transcribe 2>/dev/null; then
+  echo -e "  ${GREEN}✓${NC} whisper CLI already installed"
+elif [ -f "${VENV_DIR}/bin/python" ] && "${VENV_DIR}/bin/python" -c "import whisper" 2>/dev/null; then
+  echo -e "  ${GREEN}✓${NC} whisper Python package available in venv"
+  install_whisper_wrapper
 else
   echo -e "  ${YELLOW}ℹ${NC} Install whisper for voice transcription:"
-  echo -e "  ${CYAN}  pip3 install openai-whisper --user${NC}"
+  echo -e "  ${CYAN}  python3 -m venv ~/.jarvis-venv${NC}"
+  echo -e "  ${CYAN}  ~/.jarvis-venv/bin/pip install openai-whisper${NC}"
+  echo -e "  ${YELLOW}  Note: On Ubuntu, use a venv (pip3 install breaks due to PEP 668)${NC}"
   echo -ne "  Install now? (may take 2-5 min) [Y/n] "
   read -r answer
   if [[ "${answer:-y}" =~ ^[Yy] ]]; then
-    pip3 install openai-whisper --user 2>&1 | tail -3
-    if python3 -c "import whisper" 2>/dev/null; then
-      mkdir -p ~/.local/bin
-      cat > ~/.local/bin/whisper << 'PYEOF'
-#!/usr/bin/env python3
-import sys, whisper
-model = whisper.load_model("base")
-result = model.transcribe(sys.argv[1])
-print(result["text"].strip())
-PYEOF
-      chmod +x ~/.local/bin/whisper
-      echo -e "  ${GREEN}✓${NC} whisper installed"
+    python3 -m venv "${VENV_DIR}"
+    "${VENV_DIR}/bin/pip" install openai-whisper 2>&1 | tail -3
+    if "${VENV_DIR}/bin/python" -c "import whisper" 2>/dev/null; then
+      install_whisper_wrapper
+      echo -e "  ${GREEN}✓${NC} Whisper installed in venv"
     else
-      echo -e "  ${YELLOW}⚠${NC} Install failed. Try: pip3 install openai-whisper"
+      echo -e "  ${YELLOW}⚠${NC} Install failed. See https://github.com/openai/whisper"
     fi
   fi
 fi
