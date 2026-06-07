@@ -1,0 +1,72 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "stitch": {
+      "type": "remote",
+      "url": "https://stitch.googleapis.com/mcp",
+      "headers": {
+        "X-Goog-Api-Key": "YOUR_API_KEY"
+      }
+    },
+    "system": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-system/dist/index.js"],
+      "enabled": true
+    },
+    "voice": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-voice/dist/index.js"],
+      "enabled": true
+    },
+    "scheduler": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-scheduler/dist/index.js"],
+      "enabled": true
+    },
+    "code-review": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-code-review/dist/index.js"],
+      "enabled": true
+    },
+    "db-schema": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-db-schema/dist/index.js"],
+      "enabled": true
+    },
+    "deployment": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-deployment/dist/index.js"],
+      "enabled": true
+    },
+    "doc-planner": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-doc-planner/dist/index.js"],
+      "enabled": true
+    },
+    "content-writer": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-content-writer/dist/index.js"],
+      "enabled": true
+    },
+    "memory-server": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-memory-server/dist/index.js"],
+      "enabled": true
+    },
+    "project-planner": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-project-planner/dist/index.js"],
+      "enabled": true
+    },
+    "seo-audit": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-seo-audit/dist/index.js"],
+      "enabled": true
+    },
+    "test-generator": {
+      "type": "local",
+      "command": ["node", "/path/to/mcp-tools/mcp-test-generator/dist/index.js"],
+      "enabled": true
+    }
+  }
+}
