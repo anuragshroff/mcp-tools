@@ -1,0 +1,19 @@
+{
+  "name": "mcp-code-review",
+  "version": "1.0.0",
+  "description": "MCP server for code review against project conventions, AGENTS.md, and Laravel Boost rules.",
+  "type": "module",
+  "bin": { "mcp-code-review": "./dist/index.js" },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc && chmod +x dist/index.js",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.11.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "typescript": "^5.8.3"
+  }
+}

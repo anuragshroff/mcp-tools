@@ -1,0 +1,19 @@
+{
+  "name": "mcp-content-writer",
+  "version": "1.0.0",
+  "description": "MCP server for content writing: SEO blogs, geo-targeted content, social media campaigns.",
+  "type": "module",
+  "bin": { "mcp-content-writer": "./dist/index.js" },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc && chmod +x dist/index.js",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.11.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "typescript": "^5.8.3"
+  }
+}

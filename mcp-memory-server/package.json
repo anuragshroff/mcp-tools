@@ -1,0 +1,19 @@
+{
+  "name": "mcp-memory-server",
+  "version": "1.0.0",
+  "description": "Persistent memory MCP server with TF-IDF vector search. Stores project progress, decisions, and context. Supports external storage for freeing disk space.",
+  "type": "module",
+  "bin": { "mcp-memory-server": "./dist/index.js" },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc && chmod +x dist/index.js",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.11.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "typescript": "^5.8.3"
+  }
+}

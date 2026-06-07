@@ -1,0 +1,26 @@
+{
+  "name": "mcp-doc-planner",
+  "version": "1.0.0",
+  "description": "Reads PRDs, TRDs, specs (docx/pdf/txt/md), summarizes them, scans codebase for gaps, builds a prioritized TODO plan, and tells you what to do next.",
+  "type": "module",
+  "bin": {
+    "mcp-doc-planner": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc && chmod +x dist/index.js",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.11.0",
+    "mammoth": "^1.9.0",
+    "pdf-parse": "^1.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "@types/pdf-parse": "^1.1.5",
+    "typescript": "^5.8.3"
+  }
+}
