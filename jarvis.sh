@@ -1,137 +1,246 @@
 #!/usr/bin/env bash
-set -euo pipefail
+# ─── J.A.R.V.I.S. — First-Time Setup ───
+# One command: installs deps, builds servers, configures opencode, tests voice.
+# Usage: bash jarvis.sh
 
-# ─── J.A.R.V.I.S. — Just A Rather Very Intelligent System ───
-# One-command setup for all MCP servers
+set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 CONFIG_DIR="${HOME}/.config/opencode"
 CONFIG_FILE="${CONFIG_DIR}/opencode.jsonc"
 JARVIS_CONFIG="${REPO_DIR}/jarvis-config.jsonc"
+OS="$(uname -s)"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
-NC='\033[0m' # No Color
+NC='\033[0m'
 
 echo -e "${CYAN}"
 echo "  ╔══════════════════════════════════════════╗"
-echo "  ║     J.A.R.V.I.S. Setup Script            ║"
-echo "  ║     Just A Rather Very Intelligent System ║"
+echo "  ║  J.A.R.V.I.S. — First-Time Setup        ║"
+echo "  ║  Just A Rather Very Intelligent System   ║"
 echo "  ╚══════════════════════════════════════════╝"
 echo -e "${NC}"
 
-# ─── Prerequisites ────────────────────────────────────────────
+# ─── Step 1: System Dependencies ───────────────────────────────
 
-echo -e "${YELLOW}[1/5] Checking prerequisites...${NC}"
+echo -e "\n${YELLOW}[1/5] System dependencies${NC}"
 
-if ! command -v node &>/dev/null; then
-  echo -e "${RED}Node.js not found. Install it first:${NC}"
-  echo "  macOS: brew install node"
-  echo "  Linux: sudo apt install nodejs npm"
-  echo "  Windows: https://nodejs.org/"
-  exit 1
+NEED_SUDO=0
+if [ "$OS" = "Linux" ]; then
+  for pkg in sox espeak; do
+    if ! command -v "$pkg" &>/dev/null; then NEED_SUDO=1; fi
+  done
+  if [ "$NEED_SUDO" -eq 1 ]; then
+    echo -e "  ${YELLOW}ℹ${NC} Some packages need sudo:"
+    echo -e "  ${CYAN}  sudo apt-get install -y sox espeak${NC}"
+    echo -ne "  Install now? [Y/n] "
+    read -r answer
+    if [[ "${answer:-y}" =~ ^[Yy] ]]; then
+      sudo apt-get update -qq && sudo apt-get install -y sox espeak
+      echo -e "  ${GREEN}✓${NC} Installed"
+    else
+      echo -e "  ${YELLOW}⚠${NC} Skipped. Run manually later."
+    fi
+  else
+    echo -e "  ${GREEN}✓${NC} sox, espeak already installed"
+  fi
+elif [ "$OS" = "Darwin" ]; then
+  if command -v brew &>/dev/null; then
+    if ! command -v sox &>/dev/null; then
+      echo -ne "  Install sox via brew? [Y/n] "
+      read -r answer
+      if [[ "${answer:-y}" =~ ^[Yy] ]]; then brew install sox; fi
+    else
+      echo -e "  ${GREEN}✓${NC} sox already installed"
+    fi
+  fi
 fi
 
-NODE_VER=$(node -v | cut -d'v' -f2 | cut -d'.' -f1)
-if [ "$NODE_VER" -lt 18 ]; then
-  echo -e "${RED}Node.js 18+ required. Current: $(node -v)${NC}"
-  exit 1
+# ─── Step 2: Whisper (Speech-to-Text) ─────────────────────────
+
+echo -e "\n${YELLOW}[2/5] Speech-to-text (Whisper)${NC}"
+
+if command -v whisper &>/dev/null || command -v whisper-cli &>/dev/null; then
+  echo -e "  ${GREEN}✓${NC} whisper CLI already installed"
+elif python3 -c "import whisper; print('ok')" 2>/dev/null; then
+  echo -e "  ${GREEN}✓${NC} whisper Python package available"
+  mkdir -p ~/.local/bin
+  cat > ~/.local/bin/whisper << 'PYEOF'
+#!/usr/bin/env python3
+import sys, whisper
+model = whisper.load_model("base")
+result = model.transcribe(sys.argv[1])
+print(result["text"].strip())
+PYEOF
+  chmod +x ~/.local/bin/whisper
+  echo -e "  ${GREEN}✓${NC} CLI wrapper created at ~/.local/bin/whisper"
+else
+  echo -e "  ${YELLOW}ℹ${NC} Install whisper for voice transcription:"
+  echo -e "  ${CYAN}  pip3 install openai-whisper --user${NC}"
+  echo -ne "  Install now? (may take 2-5 min) [Y/n] "
+  read -r answer
+  if [[ "${answer:-y}" =~ ^[Yy] ]]; then
+    pip3 install openai-whisper --user 2>&1 | tail -3
+    if python3 -c "import whisper" 2>/dev/null; then
+      mkdir -p ~/.local/bin
+      cat > ~/.local/bin/whisper << 'PYEOF'
+#!/usr/bin/env python3
+import sys, whisper
+model = whisper.load_model("base")
+result = model.transcribe(sys.argv[1])
+print(result["text"].strip())
+PYEOF
+      chmod +x ~/.local/bin/whisper
+      echo -e "  ${GREEN}✓${NC} whisper installed"
+    else
+      echo -e "  ${YELLOW}⚠${NC} Install failed. Try: pip3 install openai-whisper"
+    fi
+  fi
 fi
-echo -e "  ${GREEN}✓${NC} Node.js $(node -v)"
 
-# ─── Build All Servers ─────────────────────────────────────────
+# Ensure ~/.local/bin is in PATH
+if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+  mkdir -p ~/.local/bin
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc 2>/dev/null || true
+  export PATH="$HOME/.local/bin:$PATH"
+  echo -e "  ${GREEN}✓${NC} Added ~/.local/bin to PATH"
+fi
 
-echo -e "${YELLOW}[2/5] Building all MCP servers...${NC}"
+# ─── Step 3: Build MCP Servers ─────────────────────────────────
+
+echo -e "\n${YELLOW}[3/5] Building MCP servers...${NC}"
 
 BUILD_FAILED=0
 for dir in "${REPO_DIR}"/mcp-*/; do
   name=$(basename "$dir")
-  echo -ne "  Building ${name}... "
-  if (cd "$dir" && npm install --silent &>/dev/null && npm run build --silent &>/dev/null); then
+  echo -ne "  ${name}... "
+  LOG=$(mktemp)
+  if (cd "$dir" && npm install --silent &>"$LOG" && npm run build --silent &>"$LOG"); then
     echo -e "${GREEN}✓${NC}"
   else
     echo -e "${RED}✗${NC}"
+    tail -3 "$LOG"
     BUILD_FAILED=1
   fi
+  rm -f "$LOG"
 done
 
 if [ "$BUILD_FAILED" -eq 1 ]; then
-  echo -e "${YELLOW}  Some builds had warnings (non-critical).${NC}"
+  echo -e "  ${YELLOW}⚠${NC} Some builds had issues. Check the output above."
 fi
-echo -e "  ${GREEN}✓${NC} All servers built"
 
-# ─── Configure opencode ───────────────────────────────────────
+# ─── Step 4: Configure OpenCode ────────────────────────────────
 
-echo -e "${YELLOW}[3/5] Configuring opencode...${NC}"
+echo -e "\n${YELLOW}[4/5] Configuring opencode...${NC}"
 
 mkdir -p "${CONFIG_DIR}"
 
-# If config doesn't exist, copy the JARVIS config
-if [ ! -f "${CONFIG_FILE}" ]; then
-  cp "${JARVIS_CONFIG}" "${CONFIG_FILE}"
-  echo -e "  ${GREEN}✓${NC} Created ${CONFIG_FILE}"
-else
-  echo -e "  ${YELLOW}⚠${NC} Config exists at ${CONFIG_FILE}"
-  echo "  Add the JARVIS MCP servers manually from ${JARVIS_CONFIG}"
+# Copy JARVIS agent globally
+GLOBAL_AGENTS_DIR="${HOME}/.config/opencode/agents"
+mkdir -p "${GLOBAL_AGENTS_DIR}"
+if [ -f "${REPO_DIR}/.opencode/agents/jarvis.md" ]; then
+  cp "${REPO_DIR}/.opencode/agents/jarvis.md" "${GLOBAL_AGENTS_DIR}/jarvis.md"
+  echo -e "  ${GREEN}✓${NC} JARVIS agent installed globally"
 fi
 
-# ─── Install Voice Dependencies ────────────────────────────────
-
-echo -e "${YELLOW}[4/5] Checking voice dependencies...${NC}"
-
-OS="$(uname -s)"
-INSTALLED=0
-
-if [ "$OS" = "Darwin" ]; then
-  if ! command -v say &>/dev/null; then
-    echo -e "  ${YELLOW}⚠${NC} macOS 'say' not found (should be built-in)"
-  else
-    echo -e "  ${GREEN}✓${NC} macOS TTS (say) available"
-    INSTALLED=1
-  fi
-  if ! command -v sox &>/dev/null; then
-    echo -e "  ${YELLOW}ℹ${NC} For voice recording: brew install sox"
-  fi
-  if ! command -v mlx_whisper &>/dev/null; then
-    echo -e "  ${YELLOW}ℹ${NC} For transcription: pip install mlx_whisper"
-  fi
-elif [ "$OS" = "Linux" ]; then
-  for tool in espeak sox notify-send xclip; do
-    if ! command -v "$tool" &>/dev/null; then
-      echo -e "  ${YELLOW}ℹ${NC} For full features: sudo apt install $tool"
+# Merge MCP servers into config
+if [ -f "${CONFIG_FILE}" ]; then
+  ADDED=0
+  for name in code-review db-schema deployment doc-planner content-writer memory-server project-planner seo-audit test-generator system voice scheduler; do
+    if grep -q "\"${name}\"" "${CONFIG_FILE}" 2>/dev/null; then
+      echo -e "  ${GREEN}✓${NC} ${name} already configured"
     else
-      echo -e "  ${GREEN}✓${NC} $tool available"
-      INSTALLED=1
+      # Map name to directory path
+      case "$name" in
+        memory-server) dir="mcp-memory-server" ;;
+        *) dir="mcp-${name}" ;;
+      esac
+      # Insert before the last closing brace
+      ENTRY=$(cat <<ENT
+    "${name}": {
+      "type": "local",
+      "command": ["node", "${REPO_DIR}/${dir}/dist/index.js"],
+      "enabled": true
+    },
+ENT
+)
+      # Insert before last '}'
+      head -n -1 "${CONFIG_FILE}" > /tmp/opencode-tmp.json
+      echo "${ENTRY}" >> /tmp/opencode-tmp.json
+      tail -1 "${CONFIG_FILE}" >> /tmp/opencode-tmp.json
+      mv /tmp/opencode-tmp.json "${CONFIG_FILE}"
+      echo -e "  ${GREEN}✓${NC} Added ${name}"
+      ADDED=1
     fi
   done
+  if [ "$ADDED" -eq 1 ]; then
+    echo -e "  ${GREEN}✓${NC} Config updated"
+  fi
+else
+  cp -f "${JARVIS_CONFIG}" "${CONFIG_FILE}"
+  echo -e "  ${GREEN}✓${NC} Created config from template"
+fi
+
+# ─── Step 5: Test & Finalize ───────────────────────────────────
+
+echo -e "\n${YELLOW}[5/5] Testing...${NC}"
+
+echo -ne "  Speaker... "
+if command -v espeak &>/dev/null; then
+  espeak "Setup complete" -s 150 2>/dev/null && echo -e "${GREEN}✓${NC}" || echo -e "${YELLOW}⚠${NC}"
+elif command -v say &>/dev/null; then
+  say "Setup complete" && echo -e "${GREEN}✓${NC}" || echo -e "${YELLOW}⚠${NC}"
+else
+  echo -e "${YELLOW}N/A${NC}"
+fi
+
+echo -ne "  Microphone... "
+if command -v rec &>/dev/null || command -v sox &>/dev/null; then
+  TEST_FILE="/tmp/jarvis-test-$$.wav"
+  timeout 3 rec -q -r 16000 -c 1 "$TEST_FILE" trim 0 1 2>/dev/null || \
+    timeout 3 sox -q -d -r 16000 -c 1 "$TEST_FILE" trim 0 1 2>/dev/null || true
+  if [ -f "$TEST_FILE" ] && [ "$(stat -c%s "$TEST_FILE" 2>/dev/null || echo 0)" -gt 1000 ]; then
+    echo -e "${GREEN}✓${NC}"
+    rm -f "$TEST_FILE"
+  else
+    echo -e "${YELLOW}⚠${NC} (mic test failed, arecord may work)"
+  fi
+else
+  echo -e "${YELLOW}N/A${NC}"
 fi
 
 # ─── Done ──────────────────────────────────────────────────────
 
-echo -e "${YELLOW}[5/5] Finalizing...${NC}"
+echo ""
 echo -e "${GREEN}"
 echo "  ╔══════════════════════════════════════════╗"
-echo "  ║     J.A.R.V.I.S. is ready!              ║"
+echo "  ║     J.A.R.V.I.S. Setup Complete!        ║"
 echo "  ╚══════════════════════════════════════════╝"
 echo -e "${NC}"
-echo "  All ${CYAN}12${NC} MCP servers installed at: ${REPO_DIR}"
 echo ""
-echo "  ${CYAN}Servers:${NC}"
-for dir in "${REPO_DIR}"/mcp-*/; do
-  name=$(basename "$dir")
-  pkg=$(cat "$dir/package.json" 2>/dev/null | grep '"description"' | cut -d'"' -f4)
-  echo "    • ${name}${pkg:+ — ${pkg}}"
-done
+echo "  ${CYAN}Start JARVIS:${NC}"
 echo ""
-echo "  ${CYAN}Next steps:${NC}"
-echo "  1. Restart opencode"
-echo "  2. Try: 'Hey JARVIS, what's my system status?'"
-echo "  3. Try: 'JARVIS, set a reminder for 30 minutes'"
-echo "  4. Try: 'JARVIS, search the web for AI news and write a blog post'"
+echo "  ┌─ Text mode ─────────────────────────────┐"
+echo "  │  opencode --agent jarvis                 │"
+echo "  │  (or Tab to switch to JARVIS in TUI)     │"
+echo "  └──────────────────────────────────────────┘"
 echo ""
-echo -e "  ${YELLOW}For voice features, install optional deps:${NC}"
-echo "    Recording:  brew install sox  (macOS)  /  sudo apt install sox (Linux)"
-echo "    Transcribe: pip install openai-whisper"
+echo "  ┌─ Voice mode ────────────────────────────┐"
+echo "  │  bash jarvis-voice-daemon.sh             │"
+echo "  │                                          │"
+echo "  │  Speak naturally. JARVIS will:           │"
+echo "  │  🎤 Listen → ⟳ Think → 🔊 Respond     │"
+echo "  │                                          │"
+echo "  │  Try: 'system status'                    │"
+echo "  │       'set a reminder for 10 minutes'    │"
+echo "  │       'open Chrome'                      │"
+echo "  │       'what's the time'                  │"
+echo "  │  Stop: Ctrl+C                            │"
+echo "  └──────────────────────────────────────────┘"
+echo ""
+echo -e "  ${YELLOW}Missing whisper?${NC} Voice will still work if whisper is installed."
+echo "  Run:  pip3 install openai-whisper --user"
 echo ""
